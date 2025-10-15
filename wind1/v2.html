@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>本地测试 Sealos 音频后端</title>
+</head>
+<body>
+  <input type="file" id="audioFile" accept="audio/*">
+  <button onclick="uploadAudio()">上传音频</button>
+  <div id="audioList"></div>
+
+  <script>
+    // 关键：把这里改成你的 Sealos 后端公网地址！
+    const BACKEND_URL = "https://gyiyxmzqmzgj.sealoshzh.site";
+
+    // 上传音频
+    function uploadAudio() {
+      const fileInput = document.getElementById("audioFile");
+      const file = fileInput.files[0];
+      if (!file) {
+        alert("请选择音频文件");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("file", file);
+
+      fetch(`${BACKEND_URL}/upload`, {
+        method: "POST",
+        body: formData
+      })
+      .then(res => res.json())
+      .then(data => {
+        if (data.code === 0) {
+          alert("上传成功！音频地址：" + data.data.url);
+          getAudioList(); // 上传后刷新列表
+        } else {
+          alert("上传失败：" + data.msg);
+        }
+      })
+      .catch(err => console.error("请求失败：", err));
+    }
+
+    // 获取音频列表并播放
+    function getAudioList() {
+      fetch(`${BACKEND_URL}/list`)
+      .then(res => res.json())
+      .then(data => {
+        const audioList = document.getElementById("audioList");
+        audioList.innerHTML = ""; // 清空旧列表
+
+        data.data.forEach(audio => {
+          const item = document.createElement("div");
+          item.innerHTML = `
+            <p>文件名：${audio.original_name}</p>
+            <audio controls src="${audio.url}">你的浏览器不支持音频播放</audio>
+          `;
+          audioList.appendChild(item);
+        });
+      });
+    }
+
+    // 页面加载时获取列表
+    window.onload = getAudioList;
+  </script>
+</body>
+</html>
