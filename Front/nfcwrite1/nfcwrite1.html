@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NFC标签写入工具</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3B82F6',
+                        secondary: '#10B981',
+                        danger: '#EF4444',
+                        dark: '#1E293B',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .nfc-pulse {
+                animation: pulse 2s infinite;
+            }
+            @keyframes pulse {
+                0% {
+                    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
+                }
+                70% {
+                    box-shadow: 0 0 0 15px rgba(59, 130, 246, 0);
+                }
+                100% {
+                    box-shadow: 0 0 0 0 rgba(59, 130, 246, 0);
+                }
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-md">
+        <header class="text-center mb-8">
+            <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary mb-4">
+                <i class="fa fa-wifi text-2xl"></i>
+            </div>
+            <h1 class="text-[clamp(1.5rem,3vw,2rem)] font-bold text-dark">NFC标签写入工具</h1>
+            <p class="text-gray-500 mt-2">将数据写入NFC标签的简单工具</p>
+        </header>
+
+        <main class="bg-white rounded-xl shadow-md p-6 mb-6">
+            <div id="support-message" class="mb-6 p-4 rounded-lg hidden">
+                <!-- 支持状态信息将在这里显示 -->
+            </div>
+
+            <div class="mb-6">
+                <label for="nfc-data" class="block text-sm font-medium text-gray-700 mb-1">要写入的数据</label>
+                <textarea id="nfc-data" rows="4" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition" placeholder="输入要写入NFC标签的数据..."></textarea>
+            </div>
+
+            <div class="flex flex-col space-y-3">
+                <button id="check-support" class="w-full bg-primary hover:bg-primary/90 text-white py-3 px-4 rounded-lg transition flex items-center justify-center">
+                    <i class="fa fa-check-circle mr-2"></i> 检查NFC支持
+                </button>
+                <button id="write-nfc" class="w-full bg-secondary hover:bg-secondary/90 text-white py-3 px-4 rounded-lg transition flex items-center justify-center" disabled>
+                    <i class="fa fa-pencil mr-2"></i> 写入NFC标签
+                </button>
+            </div>
+        </main>
+
+        <div id="nfc-reader" class="bg-white rounded-xl shadow-md p-6 flex flex-col items-center justify-center hidden">
+            <div class="w-32 h-32 rounded-full border-4 border-dashed border-primary flex items-center justify-center mb-4 nfc-pulse">
+                <i class="fa fa-magic text-3xl text-primary"></i>
+            </div>
+            <p class="text-center text-gray-700" id="nfc-status">请将NFC标签靠近设备</p>
+        </div>
+
+        <div id="result-message" class="mt-6 p-4 rounded-lg hidden">
+            <!-- 操作结果将在这里显示 -->
+        </div>
+
+        <footer class="text-center text-gray-500 text-sm mt-8">
+            <p>注意：此功能需要Android设备上的Chrome浏览器</p>
+            <p class="mt-1">需要HTTPS环境和用户授权才能使用</p>
+        </footer>
+    </div>
+
+    <script>
+        // DOM元素
+        const checkSupportBtn = document.getElementById('check-support');
+        const writeNfcBtn = document.getElementById('write-nfc');
+        const nfcDataInput = document.getElementById('nfc-data');
+        const supportMessage = document.getElementById('support-message');
+        const nfcReader = document.getElementById('nfc-reader');
+        const nfcStatus = document.getElementById('nfc-status');
+        const resultMessage = document.getElementById('result-message');
+
+        // 检查浏览器是否支持Web NFC API
+        checkSupportBtn.addEventListener('click', async () => {
+            if ('NDEFReader' in window) {
+                showSupportMessage('您的浏览器支持NFC功能！', 'success');
+                writeNfcBtn.disabled = false;
+            } else {
+                showSupportMessage('抱歉，您的浏览器不支持NFC功能。请使用Android上的Chrome浏览器。', 'error');
+                writeNfcBtn.disabled = true;
+            }
+        });
+
+        // 写入NFC标签
+        writeNfcBtn.addEventListener('click', async () => {
+            const data = nfcDataInput.value.trim();
+            
+            if (!data) {
+                showResultMessage('请输入要写入的数据', 'error');
+                return;
+            }
+
+            if (!('NDEFReader' in window)) {
+                showResultMessage('您的浏览器不支持NFC功能', 'error');
+                return;
+            }
+
+            try {
+                // 显示NFC读取界面
+                nfcReader.classList.remove('hidden');
+                nfcStatus.textContent = '请将NFC标签靠近设备...';
+                showResultMessage('', ''); // 清空结果消息
+
+                const reader = new NDEFReader();
+                await reader.write({
+                    records: [{
+                        recordType: "text",
+                        data: data
+                    }]
+                });
+
+                showResultMessage('数据已成功写入NFC标签！', 'success');
+                nfcStatus.textContent = '写入成功！可以移开标签了';
+                
+                // 3秒后隐藏NFC读取界面
+                setTimeout(() => {
+                    nfcReader.classList.add('hidden');
+                }, 3000);
+
+            } catch (error) {
+                console.error('写入NFC标签时出错:', error);
+                showResultMessage(`写入失败: ${error.message}`, 'error');
+                nfcReader.classList.add('hidden');
+            }
+        });
+
+        // 显示支持状态消息
+        function showSupportMessage(text, type) {
+            supportMessage.textContent = text;
+            supportMessage.classList.remove('hidden', 'bg-green-100', 'text-green-800', 'bg-red-100', 'text-red-800');
+            
+            if (type === 'success') {
+                supportMessage.classList.add('bg-green-100', 'text-green-800');
+            } else {
+                supportMessage.classList.add('bg-red-100', 'text-red-800');
+            }
+        }
+
+        // 显示操作结果消息
+        function showResultMessage(text, type) {
+            if (!text) {
+                resultMessage.classList.add('hidden');
+                return;
+            }
+
+            resultMessage.textContent = text;
+            resultMessage.classList.remove('hidden', 'bg-green-100', 'text-green-800', 'bg-red-100', 'text-red-800');
+            
+            if (type === 'success') {
+                resultMessage.classList.add('bg-green-100', 'text-green-800');
+            } else {
+                resultMessage.classList.add('bg-red-100', 'text-red-800');
+            }
+        }
+
+        // 页面加载时检查NFC支持
+        window.addEventListener('load', () => {
+            if (!('NDEFReader' in window)) {
+                showSupportMessage('检测到您的浏览器可能不支持NFC功能', 'error');
+            }
+        });
+    </script>
+</body>
+</html>
